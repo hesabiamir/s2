@@ -1,0 +1,23 @@
+راهنمای آپلود نسخه Sentinel v8.22.3 R12
+
+1) فایل ZIP نهایی را Extract کنید.
+2) تمام فایل‌های قدیمی Repository را حذف کنید تا سورس قدیمی با نسخه جدید ترکیب نشود.
+3) محتویات داخل پوشه Extract‌شده را در ریشه Repository آپلود کنید؛ خود ZIP را به‌تنهایی آپلود نکنید.
+4) این فایل‌ها باید دقیقاً در ریشه باشند:
+   - Dockerfile
+   - restore_runtime.py
+   - sentinel_runtime.zip
+   - sentinel_runtime.zip.sha256
+   - railway.toml
+5) فایل Variables و کلیدهای API را داخل GitHub قرار ندهید؛ فقط در Railway Variables نگه دارید.
+6) Start Command دستی در Railway وارد نکنید.
+7) پس از Commit جدید، همان Commit را Redeploy کنید.
+8) پس از Deploy، در گفت‌وگوی Gemini مدیر عبارت «تیکت‌های اخیر را بررسی کن» را تست کنید.
+
+متغیرهای کلیدی Gemini:
+GEMINI_ENABLED=true
+GEMINI_ADMIN_COPILOT_ENABLED=true
+GEMINI_AUTONOMOUS_PRIMARY_ADMIN=true
+GEMINI_PRIMARY_ADMIN_FULL_BOT_ACCESS=true
+GEMINI_SAFETY_THRESHOLD=BLOCK_NONE
+GEMINI_MAX_TOOL_CALLS_PER_REQUEST=20

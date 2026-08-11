@@ -1,0 +1,10 @@
+SENTINEL — مرحله پذیرش عملیاتی MT5
+
+فایل SentinelConnector.mq5 داخل پروژه آماده است؛ اما نسخه Production فقط وقتی تأیید می‌شود که:
+1) فایل در MetaEditor رسمی MT5 روی ویندوز با F7 کامپایل شود.
+2) خروجی 0 errors دریافت شود.
+3) فایل SentinelConnector.ex5 داخل webapp/downloads قرار گیرد.
+4) Pairing، Snapshot، رویداد معامله، Replay Protection، Revoke و Offline Detection روی حساب Demo واقعی آزمایش شوند.
+5) خروجی scripts/production_acceptance.py بدون Skip و با وضعیت PASSED ثبت شود.
+
+تا قبل از این مراحل، اتصال MT5 باید Candidate و فقط‌خواندنی باقی بماند.

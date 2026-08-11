@@ -1,0 +1,573 @@
+{
+  "version": "8.25.0",
+  "source_audit": "SENTINEL_R28_ISSUE_INVENTORY.json",
+  "summary": {
+    "fixed": 47,
+    "partially_mitigated": 3,
+    "external_or_staging": 4,
+    "legacy_refactor": 2,
+    "total": 56
+  },
+  "issues": [
+    {
+      "id": "P0-01",
+      "severity": "بحرانی",
+      "component": "Automation V2",
+      "title": "اتوماسیون V2 به رویدادهای واقعی Sentinel متصل نیست",
+      "evidence": "process_automation_event فقط در تست‌ها و اکشن آزمایشی Gemini فراخوانی می‌شود؛ از ثبت‌نام، پرداخت، تیکت، سیگنال، VIP، MT5 و Jobهای واقعی هیچ Event Dispatch عملی پیدا نشد.",
+      "impact": "قانون‌های فعال در محیط واقعی عملاً اجرا نمی‌شوند.",
+      "fix": "یک Event Bus واحد بسازید و تمام Producerهای واقعی را با قرارداد نسخه‌دار به آن متصل کنید.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P0-02",
+      "severity": "بحرانی",
+      "component": "Automation V2",
+      "title": "تعارض قطعی نوع داده automation_outbox",
+      "evidence": "core/db.py:1081 و modules/automation_outbox.py outbox را dict می‌دانند؛ modules/automation_v2.py:164-176 آن را list فرض و append می‌کند. بازتولید پویا خطای AttributeError داد.",
+      "impact": "send_message، notify_admin، queue_campaign، webhook، create_coupon و assign_admin در دیتابیس واقعی شکست می‌خورند.",
+      "fix": "Automation V2 فقط از enqueue_automation_message و schema رسمی outbox استفاده کند؛ هیچ append مستقیم مجاز نباشد.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P0-03",
+      "severity": "بحرانی",
+      "component": "Automation V2",
+      "title": "Dry Run و اجرای ناموفق کلید idempotency را مصرف می‌کنند",
+      "evidence": "modules/automation_v2.py:197 قبل از اجرای اکشن کلید را ثبت می‌کند. Dry Run به completed تبدیل می‌شود و اجرای واقعی بعدی duplicate است؛ Failure نیز Retry را duplicate می‌کند.",
+      "impact": "تست قانون می‌تواند اجرای واقعی را برای همیشه خنثی کند؛ خطای موقت قابل بازیابی نیست.",
+      "fix": "برای Dry Run namespace جدا، و برای اجرای واقعی state machine رزرو/commit/release با retry-safe idempotency پیاده شود.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P0-04",
+      "severity": "بحرانی",
+      "component": "Automation V2",
+      "title": "اجرای اکشن‌ها اتمیک نیست و Side Effect نیمه‌کاره باقی می‌ماند",
+      "evidence": "اکشن‌ها ترتیبی اجرا می‌شوند؛ اگر اکشن دوم شکست بخورد، اثر اکشن اول باقی می‌ماند و چون idempotency مصرف شده، تکرار نیز ممکن نیست. این حالت پویا بازتولید شد.",
+      "impact": "وضعیت دیتابیس ناسازگار، پیام/برچسب/لاگ ناقص و عملیات غیرقابل‌جبران ایجاد می‌شود.",
+      "fix": "Unit of Work، transaction یا Saga با compensation_action و commit نهایی اضافه شود.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P0-05",
+      "severity": "بحرانی",
+      "component": "Gemini Image",
+      "title": "مدل پیش‌فرض تولید تصویر خاموش‌شده است",
+      "evidence": "config.py:667، .env.example و قالب Railway از gemini-2.0-flash-preview-image-generation استفاده می‌کنند؛ طبق مستند رسمی Google این endpoint در 14 نوامبر 2025 خاموش شده است.",
+      "impact": "ساخت تصویر تبلیغاتی با تنظیمات پیش‌فرض شکست قطعی دارد.",
+      "fix": "مدل پیش‌فرض به endpoint فعال و پایدار مانند gemini-3.1-flash-image تغییر کند و fallback معتبر و health check مدل اضافه شود.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P0-06",
+      "severity": "بحرانی",
+      "component": "AI Executive Security",
+      "title": "تأیید انسانی عملیات حساس با یک Variable قابل دورزدن است",
+      "evidence": "services/ai_control_service.py فقط وقتی GEMINI_CONFIRM_SENSITIVE_ACTIONS=true باشد اکشن را صف تأیید می‌فرستد؛ Production validation این مقدار را اجباری نمی‌کند. در حالت autonomous/full access، پرداخت، حذف، تغییر دسترسی و انتشار می‌تواند مستقیم اجرا شود.",
+      "impact": "یک تنظیم اشتباه یا Variable مخرب می‌تواند اختیار مالی/حذفی Gemini را بدون تأیید انسان فعال کند.",
+      "fix": "تأیید عملیات حساس باید hard-coded policy باشد، نه feature flag؛ فقط افزایش سخت‌گیری قابل تنظیم باشد.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P0-07",
+      "severity": "بحرانی",
+      "component": "Gemini Ads",
+      "title": "QA تصویر می‌تواند فایل خراب و غیرتصویری را تأیید کند",
+      "evidence": "modules/gemini_ads.py:65-85 فقط وجود فایل و SHA-256 را بررسی می‌کند. تست R28 نیز چند بایت با header ظاهری PNG را passed می‌داند.",
+      "impact": "فایل خراب، محتوای نامعتبر، تصویر اشتباه یا رسانه ناامن می‌تواند Approved و منتشر شود.",
+      "fix": "decode واقعی با Pillow/libvips، تشخیص MIME مستقل، ابعاد/فرمت/حجم، اسکن محتوا و visual QA مدل جداگانه لازم است.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-01",
+      "severity": "زیاد",
+      "component": "Automation V2",
+      "title": "Dispatcher واقعی برای اکشن‌های عمومی V2 وجود ندارد",
+      "evidence": "outbox رسمی فقط قرارداد پیام تلگرام را می‌شناسد؛ webhook/coupon/campaign/assignment تعریف V2 مسیر worker معتبر ندارند.",
+      "impact": "حتی پس از اصلاح schema، اکشن‌ها pending می‌مانند یا قابل تحویل نیستند.",
+      "fix": "برای هر action executor ثبت‌شده، retry policy، validation و worker مشخص تعریف شود.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-02",
+      "severity": "زیاد",
+      "component": "Automation V2",
+      "title": "Guard نامعتبر کل پردازش Event را Crash می‌کند",
+      "evidence": "تبدیل int در _guard_allows خارج از try اکشن انجام می‌شود؛ max_runs_per_day='abc' باعث ValueError و توقف processor می‌شود.",
+      "impact": "یک Rule خراب می‌تواند اجرای تمام Ruleهای همان Event را متوقف کند.",
+      "fix": "Schema validation هنگام ذخیره و isolation هر Rule با failure containment.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-03",
+      "severity": "زیاد",
+      "component": "Automation V2",
+      "title": "Update Rule اعتبارسنجی Creation را دور می‌زند",
+      "evidence": "trigger بعد از lower-check به شکل خام ذخیره می‌شود؛ actions=[] مجاز است؛ types برای conditions/guards کنترل نمی‌شوند.",
+      "impact": "Rule فعال اما غیرقابل‌اجرا، trigger با case اشتباه و تنظیمات ناسالم ساخته می‌شود.",
+      "fix": "Create و Update هر دو از یک canonical validator/model استفاده کنند.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-04",
+      "severity": "زیاد",
+      "component": "Automation V2",
+      "title": "Cooldown سراسری است نه بر اساس Entity",
+      "evidence": "_guard_allows آخرین اجرای موفق Rule را بدون فیلتر user/entity می‌گیرد.",
+      "impact": "اجرای Rule برای یک کاربر، همه کاربران دیگر را در cooldown نگه می‌دارد.",
+      "fix": "scope صریح global/entity و کلید cooldown مرکب rule_id+entity_id.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-05",
+      "severity": "زیاد",
+      "component": "Automation V2",
+      "title": "disable_after_failures بر اساس خطاهای تجمعی است نه متوالی",
+      "evidence": "failure_count بعد از موفقیت reset نمی‌شود.",
+      "impact": "Rule سالم پس از خطاهای پراکنده قدیمی ناگهان Pause می‌شود.",
+      "fix": "consecutive_failure_count جداگانه و reset روی success.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-06",
+      "severity": "زیاد",
+      "component": "Automation V2",
+      "title": "Payload اکشن‌ها validation عملیاتی ندارد",
+      "evidence": "_clean_action فقط type را بررسی می‌کند؛ recipient، feature، URL webhook، coupon fields و admin assignment کنترل نمی‌شوند.",
+      "impact": "داده نامعتبر، خطای Runtime و در آینده SSRF برای webhook ممکن است.",
+      "fix": "برای هر action یک input schema سخت‌گیر، allowlist مقصد و SSRF protection.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-07",
+      "severity": "زیاد",
+      "component": "Voice Commands",
+      "title": "متن Voice قبل از اجرا نیازمند تأیید Transcript نیست",
+      "evidence": "bot_runtime/platform_expansion.py متن تشخیص‌داده‌شده را نمایش می‌دهد و بلافاصله admin_ai_query را اجرا می‌کند.",
+      "impact": "خطای STT می‌تواند فرمان کم‌خطر/متوسط را اشتباه اجرا کند.",
+      "fix": "مرحله Confirm Transcript و برای هر mutation پیش‌نمایش مستقل اضافه شود.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-08",
+      "severity": "زیاد",
+      "component": "Gemini Multimodal",
+      "title": "درخواست صوت/تصویر Retry و Backoff ندارد",
+      "evidence": "مسیر inline media برخلاف درخواست متنی یک call دارد و 429/5xx را retry نمی‌کند.",
+      "impact": "فرمان صوتی و تحلیل رسانه در خطاهای موقت شکننده است.",
+      "fix": "Retry محدود با jitter، timeout و circuit breaker همانند مسیر متن.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-09",
+      "severity": "زیاد",
+      "component": "Gemini Multimodal",
+      "title": "Safety Settings در مسیر inline media اعمال نمی‌شود",
+      "evidence": "بدنه inline request شامل contents/generationConfig است اما safetySettings پیکربندی‌شده را ارسال نمی‌کند.",
+      "impact": "رفتار ایمنی متن و صوت/تصویر ناسازگار می‌شود.",
+      "fix": "یک request builder مشترک برای safety، finishReason و promptFeedback.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-10",
+      "severity": "زیاد",
+      "component": "Gemini Quota",
+      "title": "محاسبه سهمیه حجم Binary را نادیده می‌گیرد",
+      "evidence": "رزرو درخواست فقط متن prompt و output را تخمین می‌زند، نه بایت صوت/تصویر.",
+      "impact": "مصرف واقعی و هزینه از سقف‌های گزارش‌شده بیشتر می‌شود.",
+      "fix": "metering چندرسانه‌ای بر اساس حجم/مدت/رزولوشن و usageMetadata واقعی.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-11",
+      "severity": "زیاد",
+      "component": "Storage",
+      "title": "تصاویر تولیدشده به‌طور پیش‌فرض روی مسیر ناپایدار ذخیره می‌شوند",
+      "evidence": "GEMINI_GENERATED_ADS_DIR پیش‌فرض /app/data/generated_ads است و الزام تطابق با PERSISTENT_DATA_DIR/Volume وجود ندارد.",
+      "impact": "تصاویر پس از Redeploy از بین می‌روند و کمپین‌ها به فایل مفقود اشاره می‌کنند.",
+      "fix": "مسیر از storage root واحد مشتق و startup validation برای writable/persistent بودن اضافه شود.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-12",
+      "severity": "زیاد",
+      "component": "Storage",
+      "title": "Retention/Cleanup برای تصاویر تبلیغاتی وجود ندارد",
+      "evidence": "هیچ Job پاک‌سازی، TTL یا quota برای generated_ads پیدا نشد.",
+      "impact": "پرشدن Volume و شکست نوشتن/Deploy در بلندمدت.",
+      "fix": "retention policy، reference counting و cleanup job امن.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-13",
+      "severity": "زیاد",
+      "component": "Gemini Ads",
+      "title": "QA به نسخه دقیق Copy و Asset قفل نیست",
+      "evidence": "approve_ai_ad اگر ai_qa موجود باشد آن را دوباره اجرا نمی‌کند؛ hash ترکیبی نسخه پیام/دارایی در QA ثبت نشده است.",
+      "impact": "محتوا بعد از QA می‌تواند تغییر کند ولی با نتیجه قدیمی Approved شود.",
+      "fix": "qa_subject_hash شامل copy+asset hashes+brief؛ هر تغییر QA را invalidate کند.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-14",
+      "severity": "زیاد",
+      "component": "Command Center",
+      "title": "شاخص‌های داشبورد اشتباه و تکراری‌اند",
+      "evidence": "active_vip همه رکوردها را بدون expiry/status می‌شمارد؛ tickets و signals از چند collection بدون dedupe جمع می‌شوند. بازتولید با ID یکسان مقدار 2 نشان داد.",
+      "impact": "تصمیم مدیریتی روی آمار غلط انجام می‌شود.",
+      "fix": "تعریف KPI canonical، dedupe با ID و فیلتر زمان/وضعیت.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-15",
+      "severity": "زیاد",
+      "component": "Global Search",
+      "title": "جست‌وجو O(N) و synchronous روی Event Loop است",
+      "evidence": "کل snapshot خوانده، تمام فیلدها stringify و SequenceMatcher اجرا و سپس sort می‌شود؛ handler async آن را مستقیم صدا می‌زند.",
+      "impact": "با رشد داده، ربات و Mini App در هر جست‌وجو Freeze می‌شوند.",
+      "fix": "FTS/Trigram index در PostgreSQL، pagination، timeout و اجرای async/database-side.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-16",
+      "severity": "زیاد",
+      "component": "Quality Proof",
+      "title": "Proof رسمی فقط 461 تست را ثبت کرده، درحالی‌که پروژه 525 تست دارد",
+      "evidence": "Junit بسته 461 testcase دارد؛ اجرای مستقل کل tests عدد 525 را پاس کرد. 64 تست مهم R27/R28 و Signal/Gemini در Proof نیستند.",
+      "impact": "مدرک Release نماینده کل سورس نیست و ادعای تست کامل را پشتیبانی نمی‌کند.",
+      "fix": "Gate باید pytest کامل را اجرا و manifest دقیق شامل همه test nodeها تولید کند.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-17",
+      "severity": "زیاد",
+      "component": "Coverage",
+      "title": "فایل‌های بحرانی R28 در critical coverage list نیستند",
+      "evidence": "scripts/quality_gate.py targets، admin_command_os، automation_v2، gemini_ads، مسیر Voice و ai_control_service را شامل نمی‌کند.",
+      "impact": "75٪ پوشش بحرانی می‌تواند بدون سنجش هسته تازه R28 پاس شود.",
+      "fix": "Critical paths نسخه‌دار و بر اساس risk registry تولید شوند.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-18",
+      "severity": "زیاد",
+      "component": "Quality Gate",
+      "title": "Gate می‌تواند خطای teardown را بعد از JUnit نبیند و Coverage فعلی Hang می‌کند",
+      "evidence": "runner با دیدن JUnit کامل process group را terminate می‌کند؛ اجرای coverage کامل در ممیزی پس از تولید داده پایان طبیعی نداشت.",
+      "impact": "نشت task/thread یا خطای finalizer ممکن است پنهان شود و CI ناپایدار بماند.",
+      "fix": "انتظار exit code طبیعی با timeout کنترل‌شده؛ root-cause resource leak را رفع کنید، نه kill پس از JUnit.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P1-19",
+      "severity": "زیاد",
+      "component": "Release Validation",
+      "title": "Build و سرویس‌های واقعی Attest نشده‌اند",
+      "evidence": "Proof خود بسته اعلام می‌کند Docker build --no-cache، Telegram runtime، PostgreSQL، Redis، Gemini، MT5، Ruff، Mypy، Bandit کامل و staging acceptance اجرا نشده‌اند.",
+      "impact": "پاس شدن تست آفلاین تضمین Deploy/Runtime نیست.",
+      "fix": "CI واقعی با Docker، service containers، sandbox Telegram/Gemini و smoke staging.",
+      "r29_status": "requires_staging_or_external_environment"
+    },
+    {
+      "id": "P1-20",
+      "severity": "زیاد",
+      "component": "Dependencies",
+      "title": "requirements.lock.txt lock واقعی و hash-pinned نیست",
+      "evidence": "فایل lock با requirements.txt یکسان و فقط dependencyهای مستقیم است؛ transitive hashes وجود ندارد.",
+      "impact": "Build تکرارپذیر و مقاوم در برابر تغییر dependency نیست.",
+      "fix": "pip-tools/uv lock با transitive pins و hashes؛ audit در CI.",
+      "r29_status": "requires_staging_or_external_environment"
+    },
+    {
+      "id": "P2-01",
+      "severity": "متوسط",
+      "component": "Automation V2",
+      "title": "مقایسه eq بیش از حد Loose است",
+      "evidence": "actual==expected یا str(actual)==str(expected) می‌تواند None و 'None' یا انواع ناسازگار را برابر کند.",
+      "impact": "Rule روی داده اشتباه Match می‌شود.",
+      "fix": "type-aware operators و coercion صریح.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-02",
+      "severity": "متوسط",
+      "component": "Automation V2",
+      "title": "Template مقدار 0 و False را حذف می‌کند",
+      "evidence": "_render از value or '' استفاده می‌کند.",
+      "impact": "پیام و payload اتوماسیون اطلاعات معتبر را خالی می‌فرستد.",
+      "fix": "فقط None به رشته خالی تبدیل شود.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-03",
+      "severity": "متوسط",
+      "component": "Automation V2",
+      "title": "actor_id در Event Processor مجوزسنجی نمی‌شود",
+      "evidence": "پارامتر فقط در run log ذخیره می‌شود.",
+      "impact": "فراخوان داخلی اشتباه می‌تواند اکشن را با Actor جعلی ثبت کند.",
+      "fix": "Service boundary احرازشده و principal object غیرقابل‌جعل.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-04",
+      "severity": "متوسط",
+      "component": "Automation V2",
+      "title": "شناسه Run/Task با len ساخته می‌شود",
+      "evidence": "AV2 و automation_tasks بر اساس طول list هستند.",
+      "impact": "پس از حذف یا در concurrency collision رخ می‌دهد.",
+      "fix": "sequence/UUID اتمیک.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-05",
+      "severity": "متوسط",
+      "component": "Automation V2",
+      "title": "Lock/Transaction برای Rule counters و idempotency وجود ندارد",
+      "evidence": "read-check-write در dict مشترک بدون synchronization انجام می‌شود.",
+      "impact": "اجرای هم‌زمان duplicate و شمارنده اشتباه.",
+      "fix": "DB unique constraint و transaction.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-06",
+      "severity": "متوسط",
+      "component": "Automation V2",
+      "title": "Retry/Dead Letter واقعی برای V2 پیاده نشده",
+      "evidence": "فقط run status وجود دارد و V2 به outbox رسمی retryable متصل نیست.",
+      "impact": "خطای موقت به شکست دائمی تبدیل می‌شود.",
+      "fix": "یکپارچگی با canonical outbox و DLQ dashboard.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-07",
+      "severity": "متوسط",
+      "component": "Gemini Error Handling",
+      "title": "خطاهای Provider بیش از حد عمومی می‌شوند",
+      "evidence": "مسیر inline همه exceptionها را GEMINI_PROVIDER_UNAVAILABLE می‌کند.",
+      "impact": "تشخیص quota، auth، model removed، safety و timeout دشوار است.",
+      "fix": "error taxonomy بدون افشای secret و ثبت status/model/request-id.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-08",
+      "severity": "متوسط",
+      "component": "Gemini Multimodal",
+      "title": "finishReason و promptFeedback به شکل یکسان کنترل نمی‌شوند",
+      "evidence": "مسیر inline validation کامل پاسخ ایمنی/پایان را ندارد.",
+      "impact": "پاسخ ناقص یا blocked ممکن است به عنوان failure مبهم یا داده خالی دیده شود.",
+      "fix": "response parser مشترک و typed outcomes.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-09",
+      "severity": "متوسط",
+      "component": "Gemini Ads",
+      "title": "MIME از پاسخ Provider اعتماد می‌شود",
+      "evidence": "suffix بر اساس mime_type اعلام‌شده است، نه magic bytes/decode.",
+      "impact": "فایل با پسوند اشتباه یا محتوای غیرتصویری ذخیره می‌شود.",
+      "fix": "content sniffing مستقل و re-encode امن.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-10",
+      "severity": "متوسط",
+      "component": "Gemini Ads",
+      "title": "حداکثر اندازه فایل در QA اعمال نمی‌شود",
+      "evidence": "path.read_bytes کل فایل را در حافظه می‌خواند.",
+      "impact": "Memory spike/DoS و فایل بسیار بزرگ.",
+      "fix": "stat limit، streaming hash و decode محدود.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-11",
+      "severity": "متوسط",
+      "component": "Gemini Ads",
+      "title": "فهرست ادعاهای ممنوع بسیار محدود است",
+      "evidence": "شش عبارت exact/sub-string بررسی می‌شوند؛ املای جایگزین و زبان‌های دیگر دور می‌زنند.",
+      "impact": "تبلیغ مالی نامناسب یا گمراه‌کننده عبور می‌کند.",
+      "fix": "policy classifier، regex normalization، review انسانی اجباری.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-12",
+      "severity": "متوسط",
+      "component": "Global Search",
+      "title": "جست‌وجوی «مفهومی» واقعی نیست",
+      "evidence": "token overlap و SequenceMatcher است؛ embedding/FTS semantic وجود ندارد.",
+      "impact": "پرسش طبیعی و مترادف‌ها recall ضعیف دارند.",
+      "fix": "Hybrid search: exact + trigram + FTS + embedding با ACL filter.",
+      "r29_status": "requires_staging_or_external_environment"
+    },
+    {
+      "id": "P2-13",
+      "severity": "متوسط",
+      "component": "Global Search",
+      "title": "limit فقط خروجی را محدود می‌کند نه هزینه پردازش را",
+      "evidence": "همه رکوردها قبل از slice score و sort می‌شوند.",
+      "impact": "limit=10 نیز کندی کامل dataset را دارد.",
+      "fix": "top-k incremental/database limit.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-14",
+      "severity": "متوسط",
+      "component": "Global Search",
+      "title": "Cursor و Deep Link عملیاتی کافی ندارد",
+      "evidence": "نتیجه عمدتاً section/id/text است.",
+      "impact": "ادمین نتیجه را پیدا می‌کند اما برای بازکردن عملیات دقیق مسیر کامل ندارد.",
+      "fix": "typed result actions و cursor pagination.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-15",
+      "severity": "متوسط",
+      "component": "Command Center",
+      "title": "شاخص‌های «امروز» در واقع lifetime/current هستند",
+      "evidence": "snapshot بازه زمانی مشخص و timezone-aware aggregation ندارد.",
+      "impact": "برداشت اشتباه از عملکرد روزانه.",
+      "fix": "metric window و timezone Europe/Tehran یا تنظیم سازمانی.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-16",
+      "severity": "متوسط",
+      "component": "Command Center",
+      "title": "Taxonomy global با reference برگردانده می‌شود",
+      "evidence": "caller می‌تواند ADMIN_PANEL_TAXONOMY را ناخواسته mutate کند؛ پویا بازتولید شد.",
+      "impact": "ساختار منو بین درخواست‌ها تغییر می‌کند.",
+      "fix": "deepcopy یا immutable tuple/mapping.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-17",
+      "severity": "متوسط",
+      "component": "Packaging",
+      "title": "sentinel_runtime.zip به‌تنهایی self-contained برای تست نیست",
+      "evidence": "restore_runtime.py داخل runtime bundle نیست و دو تست هنگام extraction مستقل Collect نمی‌شوند؛ Docker آن را جدا copy می‌کند.",
+      "impact": "Bundle مستقل برای بازیابی/QA قابل اتکا نیست.",
+      "fix": "restore_runtime.py و manifest لازم داخل Runtime یا تست‌ها از Bundle حذف و قرارداد روشن شود.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-18",
+      "severity": "متوسط",
+      "component": "Environment Parity",
+      "title": "Proof روی Python 3.13 و Docker روی Python 3.12 است",
+      "evidence": "metadata Proof و Dockerfile هم‌نسخه نیستند.",
+      "impact": "رفتار dependency/async ممکن است متفاوت باشد.",
+      "fix": "Proof دقیقاً داخل image نهایی تولید شود.",
+      "r29_status": "requires_staging_or_external_environment"
+    },
+    {
+      "id": "P2-19",
+      "severity": "متوسط",
+      "component": "Privacy",
+      "title": "شناسه عددی ادمین اصلی داخل Template توزیعی است",
+      "evidence": "GEMINI_RAILWAY_VARIABLES_TEMPLATE.txt مقدار واقعی PRIMARY_ADMIN_ID دارد.",
+      "impact": "افشای metadata شخصی و reuse ناخواسته در پروژه دیگر.",
+      "fix": "placeholder و migration از secrets manager.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-20",
+      "severity": "متوسط",
+      "component": "AI Defaults",
+      "title": "Autonomous Primary و Full Bot Access به‌صورت پیش‌فرض روشن‌اند",
+      "evidence": "config.py:656-657 هر دو True هستند و safety threshold نیز BLOCK_NONE است.",
+      "impact": "Fail-open configuration برای یک دستیار اجرایی پرقدرت.",
+      "fix": "default deny؛ capabilityها به‌تدریج و per-action فعال شوند.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-21",
+      "severity": "متوسط",
+      "component": "AI Safety",
+      "title": "Safety threshold پیش‌فرض BLOCK_NONE است",
+      "evidence": "config.py:660. مستند Google می‌گوید BLOCK_NONE محتوا را فارغ از احتمال unsafe نشان می‌دهد.",
+      "impact": "فیلتر قابل‌تنظیم عملاً خاموش است؛ برای تبلیغات/CRM کنترل کیفیت ضعیف‌تر می‌شود.",
+      "fix": "حداقل BLOCK_ONLY_HIGH یا policy متناسب؛ QA مستقل همچنان لازم است.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P2-22",
+      "severity": "متوسط",
+      "component": "Quality",
+      "title": "بخش قابل‌توجهی از تست‌ها Source-text wiring test است",
+      "evidence": "34 فایل و 94 تابع تست عمدتاً رشته/ساختار سورس را چک می‌کنند، نه رفتار Runtime. تست Voice و fake PNG نمونه روشن‌اند.",
+      "impact": "Green test count ممکن است نقص اجرایی را پنهان کند.",
+      "fix": "Contract/integration tests با fake services و property-based tests.",
+      "r29_status": "partially_mitigated"
+    },
+    {
+      "id": "P2-23",
+      "severity": "متوسط",
+      "component": "Static Analysis",
+      "title": "F821 برای 12 fragment مرکزی bot_runtime غیرفعال است",
+      "evidence": "pyproject.toml برای فایل‌های مرکزی undefined-name را ignore می‌کند چون globals تزریق می‌شوند.",
+      "impact": "NameError در مسیرهای اصلی ممکن است پیش از Runtime کشف نشود.",
+      "fix": "Fragmentها به moduleهای importable با dependency injection تبدیل شوند.",
+      "r29_status": "legacy_refactor_required"
+    },
+    {
+      "id": "P2-24",
+      "severity": "متوسط",
+      "component": "Maintainability",
+      "title": "تعداد زیاد broad exception و ماژول‌های بسیار بزرگ",
+      "evidence": "274 catch عمومی و فایل‌هایی تا حدود 232KB؛ gemini_ai، core/db و runtime_jobs بسیار متراکم‌اند.",
+      "impact": "خطاهای واقعی بلعیده، تست و تغییر پرریسک می‌شود.",
+      "fix": "تقسیم bounded-context، typed exceptions و observability استاندارد.",
+      "r29_status": "legacy_refactor_required"
+    },
+    {
+      "id": "P2-25",
+      "severity": "متوسط",
+      "component": "Coverage Policy",
+      "title": "حداقل Coverage برای سطح ریسک سیستم پایین است",
+      "evidence": "Candidate حدود 19/75 و Production 40/85 تعریف شده؛ Proof packaged فقط aggregate 25 دارد و files خالی است.",
+      "impact": "بخش بزرگی از کد بدون اجرای تست می‌تواند Release شود.",
+      "fix": "افزایش تدریجی و diff coverage اجباری برای کد جدید، به‌خصوص مالی/ادمین/AI.",
+      "r29_status": "partially_mitigated"
+    },
+    {
+      "id": "P3-01",
+      "severity": "کم",
+      "component": "Documentation",
+      "title": "یک فایل گزارش Build صفر بایت است",
+      "evidence": "RAILWAY_BUILD_FIX_V8.22.1_REAL_PTB_FONT_R3_FA.md در بسته 0 byte است.",
+      "impact": "نویز و ابهام شواهد Release.",
+      "fix": "حذف یا تکمیل فایل.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P3-02",
+      "severity": "کم",
+      "component": "Release Artifacts",
+      "title": "Artifactهای قدیمی و متناقض داخل بسته باقی مانده‌اند",
+      "evidence": "چندین گزارش R8/R10/R15/R21 کنار R28 توزیع شده‌اند.",
+      "impact": "تشخیص سند authoritative برای اپراتور سخت است.",
+      "fix": "بسته Release حداقلی با docs/archive جدا.",
+      "r29_status": "fixed"
+    },
+    {
+      "id": "P3-03",
+      "severity": "کم",
+      "component": "Command Center",
+      "title": "خروجی برخی Countها نام‌گذاری دقیق ندارد",
+      "evidence": "users به‌عنوان کل کاربران و نه active users گزارش می‌شود.",
+      "impact": "سوءبرداشت UI.",
+      "fix": "نام KPI و تعریف رسمی کنار آن.",
+      "r29_status": "partially_mitigated"
+    },
+    {
+      "id": "P3-04",
+      "severity": "کم",
+      "component": "Gemini Ads",
+      "title": "Prompt و metadata دارایی بدون policy retention ذخیره می‌شود",
+      "evidence": "prompt تا 4000 کاراکتر در DB/asset metadata نگهداری می‌شود.",
+      "impact": "رشد داده و احتمال نگهداری اطلاعات حساس brief.",
+      "fix": "redaction و TTL برای prompt metadata.",
+      "r29_status": "fixed"
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "version": "8.25.0",
+  "release_channel": "candidate",
+  "created_at": "2026-08-11T17:17:10.213964+00:00",
+  "commit_sha": "unavailable",
+  "docker_image_digest": null,
+  "quality_proof_source_sha256": "61f04999ab674331d59fe0d4d4e3284181b7eb71f1abc4c89fe214f46326439f",
+  "runtime_sha256": "97b87b9aa678071fb72127f4fca433487acfdef6bd7849367258b71f7121772b",
+  "automated_tests_discovered": 584,
+  "automated_tests_executed": 584,
+  "telegram_handlers": 0,
+  "line_coverage_percent": 29,
+  "critical_path_coverage_percent": 75,
+  "validation": {
+    "compile": true,
+    "pytest_collect": true,
+    "pytest": true,
+    "ruff": true,
+    "dependency_lock": true,
+    "dependency_boundaries": true,
+    "circular_imports": true,
+    "security_scan": true,
+    "standalone_smokes": true,
+    "r29_performance": true,
+    "offline_smoke": true,
+    "load_smoke": true,
+    "webapp_assets": true,
+    "javascript": true,
+    "coverage_run": true,
+    "coverage": true,
+    "critical_coverage": true,
+    "coverage_data": true
+  },
+  "deferred_validation": {
+    "telegram_runtime_tests": {
+      "status": "not_exercised",
+      "reason": "python-telegram-bot was unavailable; the test suite did not exercise the real Telegram runtime"
+    },
+    "application_build": {
+      "status": "not_run",
+      "reason": "python-telegram-bot unavailable locally"
+    },
+    "ruff_full_profile": {
+      "status": "candidate_scope",
+      "reason": "full style/import cleanup is enforced for production releases"
+    },
+    "bandit_full_profile": {
+      "status": "candidate_scope",
+      "reason": "the built-in security scan remains blocking; full Bandit is production-only"
+    },
+    "mypy_full_profile": {
+      "status": "candidate_scope",
+      "reason": "focused Mypy enforcement is reserved for production releases"
+    },
+    "dependency_hash_lock": {
+      "status": "incomplete",
+      "reason": "generate a complete Python 3.12 transitive lock with hashes before production"
+    },
+    "docker_build_no_cache": {
+      "status": "not_run",
+      "reason": "Docker is unavailable or the post-build attestation has not been recorded"
+    },
+    "docker_image_digest": {
+      "status": "not_recorded",
+      "reason": "image digest is assigned after image build"
+    },
+    "external_production_acceptance": {
+      "status": "not_attested",
+      "reason": "run scripts/production_acceptance.py without skips against the deployed staging environment"
+    },
+    "mt5_ex5_compile_and_demo": {
+      "status": "not_attested",
+      "reason": "compile SentinelConnector.mq5 in official MetaEditor and pass the MT5 demo acceptance"
+    }
+  },
+  "dependency_lock": {
+    "schema_version": 2,
+    "python_target": "3.12",
+    "complete_transitive_lock": false,
+    "hashes_required": false,
+    "generated_by": "direct-pin-release-candidate",
+    "reason": "Production requires pip-tools hash locks generated and verified in a connected CPython 3.12 Linux environment.",
+    "generation_command": "python scripts/generate_dependency_locks.py",
+    "verification_command": "python scripts/verify_dependency_lock.py --require-hashes",
+    "attestation_command": "python scripts/mark_dependency_lock_complete.py",
+    "candidate_installable": true,
+    "production_attested": false
+  },
+  "security_controls": {
+    "docker_quality_dependency": true,
+    "secure_non_root_entrypoint": true,
+    "strict_production_secret_validation": true,
+    "session_key_rotation": true,
+    "backup_key_rotation": true,
+    "private_encrypted_receipt_storage": true,
+    "receipt_upload_quota_and_retention": true,
+    "postgres_advisory_migration_lock": true,
+    "postgres_connection_pool": true,
+    "redis_connection_limits": true,
+    "bounded_blocking_io": true,
+    "sse_connection_limits": true,
+    "maintenance_mutation_gate": true,
+    "csrf_and_origin_validation": true
+  },
+  "production_acceptance": {
+    "required_line_coverage_percent": 40,
+    "required_critical_path_coverage_percent": 85,
+    "requires_no_deferred_validation": true,
+    "requires_real_postgres_redis_telegram_staging": true,
+    "requires_live_gemini_generation_test": true,
+    "requires_playwright_telegram_webview_smoke": true,
+    "requires_mt5_ex5_and_demo_attestation": true,
+    "requires_complete_transitive_hash_lock": true
+  }
+}

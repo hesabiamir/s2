@@ -1,0 +1,110 @@
+{
+  "version": "8.25.0",
+  "release_channel": "candidate",
+  "created_at": "2026-08-11T03:59:36.477059+00:00",
+  "source_sha256": "61f04999ab674331d59fe0d4d4e3284181b7eb71f1abc4c89fe214f46326439f",
+  "commit_sha": "unavailable",
+  "docker_image_digest": null,
+  "platform": "Windows-10-10.0.19045-SP0",
+  "python": "3.12.13",
+  "python_implementation": "CPython",
+  "pip": "pip 26.0.1 from C:\\Users\\hesabi\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\Lib\\site-packages\\pip (python 3.12)",
+  "dependency_lock": {
+    "schema_version": 2,
+    "python_target": "3.12",
+    "complete_transitive_lock": false,
+    "hashes_required": false,
+    "generated_by": "direct-pin-release-candidate",
+    "reason": "Production requires pip-tools hash locks generated and verified in a connected CPython 3.12 Linux environment.",
+    "generation_command": "python scripts/generate_dependency_locks.py",
+    "verification_command": "python scripts/verify_dependency_lock.py --require-hashes",
+    "attestation_command": "python scripts/mark_dependency_lock_complete.py",
+    "candidate_installable": true,
+    "production_attested": false
+  },
+  "automated_tests_discovered": 584,
+  "automated_tests_executed": 584,
+  "tests_passed": 584,
+  "tests_skipped": 0,
+  "tests_failed": 0,
+  "telegram_handlers": 0,
+  "telegram_handlers_source": "not_verified",
+  "telegram_test_runtime": "not_exercised",
+  "line_coverage_percent": 29,
+  "critical_path_coverage_percent": 75,
+  "candidate_thresholds": {
+    "line_coverage_percent": 13,
+    "critical_path_coverage_percent": 75
+  },
+  "production_thresholds": {
+    "line_coverage_percent": 40,
+    "critical_path_coverage_percent": 85
+  },
+  "validation": {
+    "compile": true,
+    "pytest_collect": true,
+    "pytest": true,
+    "ruff": true,
+    "dependency_lock": true,
+    "dependency_boundaries": true,
+    "circular_imports": true,
+    "security_scan": true,
+    "standalone_smokes": true,
+    "r29_performance": true,
+    "offline_smoke": true,
+    "load_smoke": true,
+    "webapp_assets": true,
+    "javascript": true,
+    "coverage_run": true,
+    "coverage": true,
+    "critical_coverage": true,
+    "coverage_data": true
+  },
+  "deferred_validation": {
+    "telegram_runtime_tests": {
+      "status": "not_exercised",
+      "reason": "python-telegram-bot was unavailable; the test suite did not exercise the real Telegram runtime"
+    },
+    "application_build": {
+      "status": "not_run",
+      "reason": "python-telegram-bot unavailable locally"
+    },
+    "ruff_full_profile": {
+      "status": "candidate_scope",
+      "reason": "full style/import cleanup is enforced for production releases"
+    },
+    "bandit_full_profile": {
+      "status": "candidate_scope",
+      "reason": "the built-in security scan remains blocking; full Bandit is production-only"
+    },
+    "mypy_full_profile": {
+      "status": "candidate_scope",
+      "reason": "focused Mypy enforcement is reserved for production releases"
+    },
+    "dependency_hash_lock": {
+      "status": "incomplete",
+      "reason": "generate a complete Python 3.12 transitive lock with hashes before production"
+    },
+    "docker_build_no_cache": {
+      "status": "not_run",
+      "reason": "Docker is unavailable or the post-build attestation has not been recorded"
+    },
+    "docker_image_digest": {
+      "status": "not_recorded",
+      "reason": "image digest is assigned after image build"
+    },
+    "external_production_acceptance": {
+      "status": "not_attested",
+      "reason": "run scripts/production_acceptance.py without skips against the deployed staging environment"
+    },
+    "mt5_ex5_compile_and_demo": {
+      "status": "not_attested",
+      "reason": "compile SentinelConnector.mq5 in official MetaEditor and pass the MT5 demo acceptance"
+    }
+  },
+  "artifacts": {
+    "junit": "quality-artifacts/junit.xml",
+    "coverage_xml": "quality-artifacts/coverage.xml",
+    "coverage_json": "quality-artifacts/coverage.json"
+  }
+}

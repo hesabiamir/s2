@@ -1,0 +1,54 @@
+SENTINEL v8.25.0 — اتصال Google Sheets به‌عنوان دیتابیس دوم و Failover
+
+Google Sheet هدف:
+https://docs.google.com/spreadsheets/d/1vZrEIJvLXADn46dXMmsPGxl1Z4nsvPPB2r-SSxaDW8M/edit
+
+وضعیت کد:
+- Dual Write برای Core/Legacy DB فعال شده است.
+- RAW_BACKUP و SYNC_LOG برای بکاپ فنی و لاگ همگام‌سازی استفاده می‌شوند.
+- تمام 36 جدول Normalized v8 نیز به RAW_BACKUP منتقل می‌شوند.
+- Sync تغییرات Normalized هر 15 ثانیه Retry می‌شود.
+- Full Integrity Snapshot هر 3600 ثانیه انجام می‌شود.
+- در قطع دیتابیس اصلی Core، خواندن/نوشتن از Google Sheets Failover پشتیبانی می‌شود.
+- برای Normalized v8، Snapshot گوگل می‌تواند به SQLite اضطراری Restore شود تا سرویس‌های v8 ادامه پیدا کنند.
+- داده‌های حساس پیش از ذخیره RAW_BACKUP با SENSITIVE_DATA_KEY محافظت می‌شوند و سپس gzip+base64 می‌شوند.
+- API Key، Bot Token، Password و Private Key در تب‌های نمایشی ذخیره نمی‌شوند.
+
+مرحله الزامی برای Railway:
+ربات Railway نمی‌تواند از دسترسی Google حساب ChatGPT استفاده کند. باید برای خود ربات Service Account بسازی.
+
+1) وارد Google Cloud Console شو.
+2) یک Project بساز یا Project موجود را انتخاب کن.
+3) Google Sheets API را Enable کن.
+4) از IAM & Admin > Service Accounts یک Service Account بساز.
+5) از Keys برای همان Service Account یک JSON Key بساز و دانلود کن.
+6) در فایل JSON مقدار client_email را پیدا کن.
+7) Google Sheet بالا را Share کن و client_email را با سطح Editor اضافه کن.
+8) در Railway > Project > Variables متغیرهای زیر را اضافه کن:
+
+GOOGLE_SHEETS_BACKUP_ENABLED=true
+GOOGLE_SHEETS_SPREADSHEET_ID=1vZrEIJvLXADn46dXMmsPGxl1Z4nsvPPB2r-SSxaDW8M
+GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON=<کل محتوای فایل JSON سرویس اکانت>
+GOOGLE_SHEETS_WRITE_FAILOVER=true
+GOOGLE_SHEETS_AUTO_RECONCILE=true
+GOOGLE_SHEETS_PROJECTION_ENABLED=true
+GOOGLE_SHEETS_TIMEOUT_SECONDS=8
+GOOGLE_SHEETS_MAX_RETRIES=3
+
+9) Redeploy را بزن.
+
+نکته امنیتی:
+- JSON Service Account را داخل GitHub، فایل ZIP عمومی یا کد قرار نده.
+- فقط در Railway Variables قرار بده.
+- SENSITIVE_DATA_KEY فعلی پروژه باید حفظ شود؛ تغییر/حذف آن می‌تواند بازیابی فیلدهای رمزگذاری‌شده قدیمی را مختل کند.
+
+بعد از Deploy صحیح:
+- اولین Startup یک Full Snapshot از Core DB و کل Normalized v8 DB می‌سازد.
+- سپس ثبت‌های Core پس از Commit به Sheet Mirror می‌شوند.
+- جدول‌های Normalized تغییرکرده در Outbox ثبت و توسط Worker هر 15 ثانیه Sync می‌شوند.
+- خطای Google باعث Fail شدن تراکنش موفق Primary نمی‌شود؛ تغییر برای Retry نگه داشته می‌شود.
+- اگر Primary Core قطع شود، ربات می‌تواند RAW_BACKUP را Restore کرده و وارد Google Failover شود.
+- بازگشت خودکار Core فقط زمانی انجام می‌شود که Primary از زمان شروع Failover مستقل تغییر نکرده باشد؛ در صورت Conflict سیستم Auto-Reconcile را متوقف می‌کند تا داده overwrite نشود.
+
+فایل متغیرهای آماده:
+GOOGLE_SHEETS_RAILWAY_VARIABLES_TEMPLATE.txt

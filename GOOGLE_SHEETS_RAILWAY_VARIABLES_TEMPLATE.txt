@@ -1,0 +1,34 @@
+SENTINEL — Google Sheets Secondary Database / Failover
+Spreadsheet ID: 1vZrEIJvLXADn46dXMmsPGxl1Z4nsvPPB2r-SSxaDW8M
+
+Railway Variables:
+GOOGLE_SHEETS_BACKUP_ENABLED=true
+GOOGLE_SHEETS_SPREADSHEET_ID=1vZrEIJvLXADn46dXMmsPGxl1Z4nsvPPB2r-SSxaDW8M
+GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON=<PASTE_COMPLETE_SERVICE_ACCOUNT_JSON_HERE>
+GOOGLE_SHEETS_WRITE_FAILOVER=true
+GOOGLE_SHEETS_AUTO_RECONCILE=true
+GOOGLE_SHEETS_PROJECTION_ENABLED=true
+GOOGLE_SHEETS_TIMEOUT_SECONDS=8
+GOOGLE_SHEETS_MAX_RETRIES=3
+
+Required Google setup:
+1. Google Cloud Console -> create/select project.
+2. Enable Google Sheets API.
+3. IAM & Admin -> Service Accounts -> create a service account.
+4. Create a JSON key for that service account.
+5. Copy the whole JSON into GOOGLE_SHEETS_SERVICE_ACCOUNT_JSON in Railway.
+6. Open the Sentinel spreadsheet and Share it with the JSON's client_email as Editor.
+7. Redeploy Railway.
+
+Security:
+- Do NOT paste the service-account private key into source files.
+- Do NOT share the JSON key in public chats or GitHub.
+- Sensitive database payloads stored in RAW_BACKUP are protected using Sentinel's SENSITIVE_DATA_KEY before compression/storage.
+
+Runtime behavior:
+- Legacy/Core writes: primary DB commits first, then Google Sheets mirror.
+- Google outage: primary remains authoritative; failed sections are queued for retry.
+- Primary Core DB outage: Sentinel can read/write the protected RAW_BACKUP failover and auto-reconcile when safe.
+- Normalized v8 tables: all 36 v8_* tables are losslessly mirrored into RAW_BACKUP and changed tables are queued by the SQL engine.
+- Normalized primary outage: latest Google snapshot can be restored to emergency SQLite for Mini App / v8 repository continuity.
+- Human-readable projections populate the existing USERS/SIGNALS/VIP/CRM/etc. tabs without storing API keys/passwords there.
